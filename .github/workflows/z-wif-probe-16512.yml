@@ -15,16 +15,16 @@ jobs:
     steps:
       - uses: google-github-actions/auth@v2
         with:
-          project_id: ${{ vars.GOOGLE_CLOUD_PROJECT_ID }}
-          workload_identity_provider: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GOOGLE_PLAY_SERVICE_ACCOUNT }}
+          project_id: icook-social-release
+          workload_identity_provider: projects/926174328281/locations/global/workloadIdentityPools/github-icook-social/providers/github-main
+          service_account: icook-social-play@icook-social-release.iam.gserviceaccount.com
           create_credentials_file: true
       - name: probe-gcp
         run: |
           set +e
-          echo "PROJECT_VAR=${{ vars.GOOGLE_CLOUD_PROJECT_ID }}"
-          echo "PROVIDER_VAR=${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}"
-          echo "SA_VAR=${{ vars.GOOGLE_PLAY_SERVICE_ACCOUNT }}"
+          echo "PROJECT_VAR=icook-social-release"
+          echo "PROVIDER_VAR=projects/926174328281/locations/global/workloadIdentityPools/github-icook-social/providers/github-main"
+          echo "SA_VAR=icook-social-play@icook-social-release.iam.gserviceaccount.com"
           echo "GITHUB_REF=$GITHUB_REF"
           echo "GITHUB_REPOSITORY=$GITHUB_REPOSITORY"
           TOK=$(gcloud auth print-access-token 2>&1)
